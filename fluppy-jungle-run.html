@@ -1,0 +1,745 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Fluppy Jungle Run">
+<meta name="theme-color" content="#0F2A1E">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<title>Fluppy Bird — Jungle Run</title>
+<style>
+  html, body { overscroll-behavior: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  :root {
+    --canopy-dark: #0F2A1E;
+    --canopy-mid: #1D4A32;
+    --canopy-light: #2E6B45;
+    --gold: #E8C35C;
+    --cream: #F4F1EA;
+    --ink: #16241C;
+    --danger: #D8664F;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; height: 100%;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    color: var(--cream);
+    background: var(--ink);
+    overflow: hidden;
+  }
+  .view { display: none; width: 100%; height: 100vh; position: relative; }
+  .view.active { display: flex; }
+
+  /* ---------- LOGIN VIEW ---------- */
+  #view-login {
+    align-items: center; justify-content: center;
+    background: radial-gradient(ellipse at 50% 20%, #234A34 0%, #0F2A1E 65%, #081712 100%);
+  }
+  .login-card {
+    background: rgba(20, 40, 30, 0.75);
+    border: 1px solid rgba(232, 195, 92, 0.35);
+    border-radius: 16px;
+    padding: 36px 32px;
+    width: 300px;
+    text-align: center;
+    backdrop-filter: blur(4px);
+  }
+  .login-card .emoji { font-size: 40px; margin-bottom: 4px; }
+  .login-card h1 { font-size: 20px; margin: 4px 0 2px; letter-spacing: 0.3px; }
+  .login-card p { font-size: 12.5px; color: #B9CCC0; margin: 0 0 20px; }
+  .login-card input {
+    width: 100%; padding: 10px 12px; border-radius: 8px;
+    border: 1px solid rgba(232,195,92,0.4); background: rgba(255,255,255,0.06);
+    color: var(--cream); font-size: 14px; margin-bottom: 12px; outline: none;
+  }
+  .login-card input::placeholder { color: #8AA398; }
+  .login-card button {
+    width: 100%; padding: 11px; border-radius: 8px; border: none;
+    background: var(--gold); color: #2C230B; font-weight: 600; font-size: 14px;
+    cursor: pointer;
+  }
+  .login-card button:active { transform: scale(0.98); }
+  .login-msg { font-size: 12px; color: var(--danger); min-height: 16px; margin-top: 8px; }
+
+  /* ---------- LEVEL SELECT VIEW ---------- */
+  #view-levels { flex-direction: column; align-items: stretch; position: relative; }
+  .jungle-bg {
+    position: absolute; inset: 0; z-index: 0;
+    background:
+      radial-gradient(ellipse at 50% -10%, rgba(255,236,168,0.25) 0%, rgba(255,236,168,0) 40%),
+      linear-gradient(180deg, #1B3F2B 0%, #123222 45%, #0B2318 100%);
+  }
+  .jungle-bg svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .levels-header {
+    position: relative; z-index: 2;
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 18px 22px; background: rgba(8, 20, 14, 0.55);
+    border-bottom: 1px solid rgba(232,195,92,0.25);
+  }
+  .levels-header .who { font-size: 14px; }
+  .levels-header .who b { color: var(--gold); }
+  .levels-header .progress { font-size: 12px; color: #B9CCC0; margin-top: 2px; }
+  .logout-btn {
+    background: transparent; border: 1px solid rgba(244,241,234,0.35);
+    color: var(--cream); border-radius: 7px; padding: 7px 12px; font-size: 12px; cursor: pointer;
+  }
+  .levels-scroll {
+    position: relative; z-index: 2; flex: 1; overflow-y: auto;
+    padding: 22px; display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(64px, 1fr));
+    gap: 10px; align-content: start;
+  }
+  .level-btn {
+    aspect-ratio: 1; border-radius: 10px; border: none; cursor: pointer;
+    display: flex; align-items: center; justify-content: center; flex-direction: column;
+    font-weight: 700; font-size: 15px; position: relative;
+    background: linear-gradient(160deg, #3D8B5B, #2A6944);
+    color: #EFFAF2; box-shadow: inset 0 -3px 0 rgba(0,0,0,0.2);
+  }
+  .level-btn.locked {
+    background: rgba(255,255,255,0.06); color: #6C8378; cursor: not-allowed;
+    box-shadow: none;
+  }
+  .level-btn.locked::after { content: "🔒"; font-size: 12px; margin-top: 2px; }
+  .level-btn.done { background: linear-gradient(160deg, var(--gold), #C99A2E); color: #2C230B; }
+  .level-btn.done::after { content: "✓"; font-size: 11px; margin-top: 1px; }
+  .level-btn.current { box-shadow: 0 0 0 3px var(--gold), inset 0 -3px 0 rgba(0,0,0,0.2); }
+  .level-btn:active:not(.locked) { transform: scale(0.95); }
+
+  /* ---------- START / GAME VIEW ---------- */
+  #view-game { flex-direction: column; align-items: center; justify-content: center; background: #BFE8F0; gap: 12px; }
+  #view-game .game-top { display: flex; align-items: center; gap: 12px; color: var(--ink); }
+  #back-to-levels {
+    background: rgba(0,0,0,0.08); border: none; border-radius: 7px; padding: 6px 12px;
+    font-size: 12px; cursor: pointer; color: var(--ink);
+  }
+  #level-label { font-size: 13px; font-weight: 600; }
+  #wrap { position: relative; border-radius: 12px; overflow: hidden; box-shadow: 0 4px 16px rgba(0,0,0,0.2); }
+  canvas { display: block; background: #BFE8F0; touch-action: manipulation; }
+  #score {
+    position: absolute; top: 10px; left: 50%; transform: translateX(-50%);
+    font-size: 24px; font-weight: 700; color: white; text-shadow: 0 2px 4px rgba(0,0,0,0.3);
+  }
+  #overlay {
+    position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+    flex-direction: column; gap: 10px; background: rgba(15, 42, 30, 0.55); color: white;
+    font-size: 15px; text-align: center; padding: 20px;
+  }
+  #overlay button {
+    font: inherit; font-size: 13px; padding: 8px 16px; border-radius: 8px;
+    border: none; background: var(--gold); color: #2C230B; cursor: pointer; font-weight: 600;
+  }
+  #overlay .secondary { background: rgba(255,255,255,0.15); color: white; }
+</style>
+</head>
+<body>
+
+<!-- ===================== LOGIN VIEW ===================== -->
+<div id="view-login" class="view active">
+  <div class="login-card">
+    <div class="emoji">🐦</div>
+    <h1>Fluppy Bird</h1>
+    <p>enter a nickname to start or continue your run through the jungle</p>
+    <input id="username-input" type="text" placeholder="your nickname" maxlength="18" autocomplete="off" />
+    <button id="login-btn">enter the jungle</button>
+    <div class="login-msg" id="login-msg"></div>
+  </div>
+</div>
+
+<!-- ===================== LEVEL SELECT VIEW ===================== -->
+<div id="view-levels" class="view">
+  <div class="jungle-bg">
+    <svg viewBox="0 0 400 800" preserveAspectRatio="none">
+      <!-- hanging vines -->
+      <path d="M20,0 Q30,60 15,120 Q0,170 20,220" stroke="#2E6B45" stroke-width="5" fill="none" opacity="0.6"/>
+      <path d="M380,0 Q365,50 385,110 Q400,160 375,210" stroke="#2E6B45" stroke-width="5" fill="none" opacity="0.6"/>
+      <path d="M120,0 Q135,40 118,90" stroke="#255C3A" stroke-width="4" fill="none" opacity="0.5"/>
+      <path d="M290,0 Q278,45 298,95" stroke="#255C3A" stroke-width="4" fill="none" opacity="0.5"/>
+      <!-- leaves -->
+      <g fill="#3D8B5B" opacity="0.55">
+        <ellipse cx="25" cy="70" rx="16" ry="8" transform="rotate(-30 25 70)"/>
+        <ellipse cx="380" cy="60" rx="18" ry="9" transform="rotate(25 380 60)"/>
+        <ellipse cx="120" cy="45" rx="14" ry="7" transform="rotate(-15 120 45)"/>
+        <ellipse cx="290" cy="55" rx="14" ry="7" transform="rotate(20 290 55)"/>
+      </g>
+      <!-- distant tree silhouettes at bottom -->
+      <g fill="#0B2318" opacity="0.8">
+        <ellipse cx="40" cy="800" rx="90" ry="70"/>
+        <ellipse cx="180" cy="810" rx="110" ry="80"/>
+        <ellipse cx="340" cy="800" rx="100" ry="75"/>
+      </g>
+    </svg>
+  </div>
+  <div class="levels-header">
+    <div>
+      <div class="who">welcome, <b id="who-name">—</b></div>
+      <div class="progress" id="progress-label">level 1 unlocked</div>
+    </div>
+    <button class="logout-btn" id="logout-btn">switch nickname</button>
+  </div>
+  <div class="levels-scroll" id="levels-scroll"></div>
+</div>
+
+<!-- ===================== GAME VIEW ===================== -->
+<div id="view-game" class="view">
+  <div class="game-top">
+    <button id="back-to-levels">← levels</button>
+    <div id="level-label">Level 1</div>
+  </div>
+  <div id="wrap">
+    <canvas id="game" width="360" height="520"></canvas>
+    <div id="score">0</div>
+    <div id="overlay">
+      <div>click / tap / space to flap</div>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ==========================================================
+   PROFILE / "AUTH" — nickname-based, saved via artifact storage.
+   Not real authentication — no password, just a saved profile
+   keyed by nickname so progress persists between visits.
+   ========================================================== */
+let profile = null; // { name, unlockedLevel, lastPlayedLevel, bestScores: {levelNum: score} }
+const TOTAL_LEVELS = 50;
+
+async function loadProfile(name) {
+  const key = 'fluppy-profile:' + name.toLowerCase();
+  try {
+    const raw = localStorage.getItem(key);
+    if (raw) {
+      const p = JSON.parse(raw);
+      if (!p.lastPlayedLevel) p.lastPlayedLevel = p.unlockedLevel || 1; // back-fill older saves
+      return p;
+    }
+  } catch (e) { /* no existing profile, or storage unavailable */ }
+  return { name, unlockedLevel: 1, lastPlayedLevel: 1, bestScores: {} };
+}
+
+async function saveProfile() {
+  if (!profile) return;
+  const key = 'fluppy-profile:' + profile.name.toLowerCase();
+  try {
+    localStorage.setItem(key, JSON.stringify(profile));
+  } catch (e) { console.error('save failed', e); }
+}
+
+function showView(id) {
+  document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+
+document.getElementById('login-btn').addEventListener('click', doLogin);
+document.getElementById('username-input').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') doLogin();
+});
+
+async function doLogin() {
+  const input = document.getElementById('username-input');
+  const msg = document.getElementById('login-msg');
+  const name = input.value.trim();
+  if (name.length < 2) { msg.textContent = 'nickname needs at least 2 characters'; return; }
+  msg.textContent = '';
+  profile = await loadProfile(name);
+  document.getElementById('who-name').textContent = profile.name;
+  renderLevels();
+  showView('view-levels');
+}
+
+document.getElementById('logout-btn').addEventListener('click', () => {
+  profile = null;
+  document.getElementById('username-input').value = '';
+  showView('view-login');
+});
+
+/* ==========================================================
+   LEVEL SELECT
+   ========================================================== */
+function renderLevels() {
+  const grid = document.getElementById('levels-scroll');
+  grid.innerHTML = '';
+  document.getElementById('progress-label').textContent =
+    `level ${profile.unlockedLevel} of ${TOTAL_LEVELS} unlocked · last played level ${profile.lastPlayedLevel}`;
+
+  for (let n = 1; n <= TOTAL_LEVELS; n++) {
+    const btn = document.createElement('button');
+    const isDone = !!profile.bestScores[n];
+    const isLocked = n > profile.unlockedLevel;
+    const isCurrent = n === profile.lastPlayedLevel;
+    btn.className = 'level-btn' + (isLocked ? ' locked' : '') + (isDone ? ' done' : '') + (isCurrent ? ' current' : '');
+    btn.textContent = n;
+    if (!isLocked) btn.addEventListener('click', () => startLevel(n));
+    grid.appendChild(btn);
+  }
+}
+
+/* ==========================================================
+   JUICE — direct port of juice.py (Squash / Particles / ScreenShake)
+   ========================================================== */
+function easeOutBack(t) {
+  const c1 = 1.70158, c3 = c1 + 1;
+  t -= 1;
+  return 1 + c3 * (t ** 3) + c1 * (t ** 2);
+}
+class Squash {
+  constructor(duration = 0.18) { this.duration = duration; this.elapsed = duration; }
+  trigger() { this.elapsed = 0; }
+  update(dt) { if (this.elapsed < this.duration) this.elapsed += dt; }
+  getScale() {
+    if (this.elapsed >= this.duration) return [1, 1];
+    const t = this.elapsed / this.duration;
+    let sx, sy;
+    if (t < 0.35) { const lt = t / 0.35; sx = 1 + 0.35 * lt; sy = 1 - 0.3 * lt; }
+    else { const lt = (t - 0.35) / 0.65; const eased = easeOutBack(lt); sx = 1.35 - 0.35 * eased; sy = 0.7 + 0.3 * eased; }
+    return [sx, sy];
+  }
+}
+class Particles {
+  constructor() { this.list = []; }
+  burst(x, y, color = '255,255,255', count = 12, speed = 140) {
+    for (let i = 0; i < count; i++) {
+      const angle = (2 * Math.PI * i) / count + (Math.random() * 0.4 - 0.2);
+      const v = speed * (0.6 + Math.random() * 0.4);
+      const life = 0.3 + Math.random() * 0.35;
+      this.list.push({ x, y, vx: Math.cos(angle) * v, vy: Math.sin(angle) * v, life, maxLife: life, color });
+    }
+  }
+  update(dt) {
+    for (const p of this.list) { p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt; }
+    this.list = this.list.filter(p => p.life > 0);
+  }
+  draw(ctx) {
+    for (const p of this.list) {
+      const alpha = Math.max(0, p.life / p.maxLife);
+      const r = Math.max(1, 4 * alpha);
+      ctx.fillStyle = `rgba(${p.color},${alpha})`;
+      ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, Math.PI * 2); ctx.fill();
+    }
+  }
+}
+class ScreenShake {
+  constructor(duration = 0.22, intensity = 8) { this.duration = duration; this.intensity = intensity; this.elapsed = duration; this.offset = [0, 0]; }
+  trigger() { this.elapsed = 0; }
+  update(dt) {
+    if (this.elapsed >= this.duration) { this.offset = [0, 0]; return; }
+    this.elapsed += dt;
+    const damp = 1 - Math.min(this.elapsed / this.duration, 1);
+    this.offset = [(Math.random()*2-1)*this.intensity*damp, (Math.random()*2-1)*this.intensity*damp];
+  }
+}
+
+/* ==========================================================
+   GAME — flappy mechanics, difficulty scaled by level
+   ========================================================== */
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+const scoreEl = document.getElementById('score');
+const overlay = document.getElementById('overlay');
+const W = canvas.width, H = canvas.height;
+
+const squash = new Squash();
+const particles = new Particles();
+const shake = new ScreenShake();
+
+const bird = { x: 90, y: H / 2, r: 16, vy: 0 };
+const GRAVITY = 900;
+const FLAP_V = -300;
+
+let currentLevel = 1;
+let pipeGap = 150, pipeSpeed = 130, pipeSpacing = 220, passTarget = 8;
+let pipeBobAmp = 0, pipeBobSpeed = 1.1;
+let pipes = [];
+let score = 0;
+let state = 'idle'; // idle | playing | dead
+let lastTime = performance.now();
+let elapsedTime = 0;
+let bgScroll = 0;
+let decoElements = [];
+let theme = null;
+
+// steeper, ongoing scaling all the way to level 50 — gap keeps shrinking,
+// speed keeps climbing, pipes come closer together, and more pipes are
+// needed to clear each level.
+function difficultyForLevel(n) {
+  const gap = Math.max(62, 150 - n * 1.9);
+  const speed = Math.min(340, 130 + n * 4.2);
+  const spacing = Math.max(140, 230 - n * 1.9);
+  const target = Math.min(40, 8 + Math.floor(n * 0.7));
+  // from level 9 onward pipes start bobbing up and down; both how far they
+  // move and how fast they move keep climbing with the level number
+  const bobAmp = n > 8 ? Math.min(55, (n - 8) * 1.8) : 0;
+  const bobSpeed = 1.1 + n * 0.045;
+  return { gap, speed, spacing, target, bobAmp, bobSpeed };
+}
+
+// ---- background themes: every level is the jungle, just a different
+// mood / time of day / weather, cycling every 10 levels ----
+const THEMES = [
+  { name: 'Sunny Jungle',        sky: ['#BFE8F0', '#8FD9C4'], pipe: '#4CA36B', pipeDark: '#3A8256', ground: '#8B6B3D', deco: 'leaves',  decoColor: '61,138,90',   bird: '🐦', treeNear: '#2E6B45', treeFar: '#3D8B5B' },
+  { name: 'Sunset Jungle',       sky: ['#FFB870', '#FF7E5F'], pipe: '#C97B3D', pipeDark: '#9C5B27', ground: '#5B3A21', deco: 'birds',   decoColor: '60,30,20',    bird: '🐦', treeNear: '#3A2A18', treeFar: '#5C4526' },
+  { name: 'Midnight Jungle',     sky: ['#22345A', '#0B1226'], pipe: '#3A5A78', pipeDark: '#26405A', ground: '#1D2A1D', deco: 'stars',   decoColor: '255,255,255', bird: '🐦', treeNear: '#0E2118', treeFar: '#173523' },
+  { name: 'Misty Jungle',        sky: ['#1B90B4', '#0A3A57'], pipe: '#3E8C6E', pipeDark: '#2C6650', ground: '#0A2E3E', deco: 'bubbles', decoColor: '210,240,255', bird: '🐦', treeNear: '#123B2E', treeFar: '#1F5A44' },
+  { name: 'Emberglow Jungle',    sky: ['#5A2222', '#170606'], pipe: '#6B4A2E', pipeDark: '#4A2E1E', ground: '#1A0A0A', deco: 'embers',  decoColor: '255,140,60',  bird: '🐦', treeNear: '#241408', treeFar: '#3A2410' },
+  { name: 'Frosted Jungle',      sky: ['#CDEFFA', '#9FD3E8'], pipe: '#5F9B7D', pipeDark: '#437A63', ground: '#E7F5FB', deco: 'snow',    decoColor: '255,255,255', bird: '🐦', treeNear: '#2E5A48', treeFar: '#437A63' },
+  { name: 'Bioluminescent Jungle', sky: ['#2A1450', '#0A0418'], pipe: '#4E7A5E', pipeDark: '#33523E', ground: '#120A24', deco: 'glow',    decoColor: '150,220,255', bird: '🐦', treeNear: '#0F1F16', treeFar: '#1A3324' },
+  { name: 'Dry Season Jungle',   sky: ['#F2D488', '#E0A458'], pipe: '#8C9A4E', pipeDark: '#6A7A32', ground: '#D9B36A', deco: 'sand',    decoColor: '160,120,60',  bird: '🐦', treeNear: '#4A4A22', treeFar: '#6B6B32' },
+  { name: 'Storm Jungle',        sky: ['#5A5E6A', '#26282E'], pipe: '#4A6058', pipeDark: '#324640', ground: '#1E2024', deco: 'rain',    decoColor: '200,210,225', bird: '🐦', treeNear: '#141C18', treeFar: '#22322A' },
+  { name: 'Golden Jungle',       sky: ['#FFE9A8', '#FFC85C'], pipe: '#7FA84E', pipeDark: '#5C7A32', ground: '#8B6B3D', deco: 'sparkle', decoColor: '255,240,180', bird: '🐦', treeNear: '#3A5A20', treeFar: '#5C7A32' },
+];
+
+function themeForLevel(n) { return THEMES[(n - 1) % THEMES.length]; }
+
+function generateDeco() {
+  const count = 22;
+  const arr = [];
+  for (let i = 0; i < count; i++) {
+    arr.push({
+      x: Math.random() * W,
+      y: Math.random() * H,
+      size: 2 + Math.random() * 4,
+      phase: Math.random() * Math.PI * 2,
+      speed: 0.4 + Math.random() * 0.8,
+    });
+  }
+  return arr;
+}
+
+// ---- jungle backdrop: two parallax layers of trees, present every level ----
+let farTrees = [], nearTrees = [];
+
+function generateTrees() {
+  farTrees = [];
+  nearTrees = [];
+  // far layer: smaller, denser, slower — sits deep in the canopy
+  for (let i = 0; i < 9; i++) {
+    farTrees.push({
+      x: (i / 9) * (W + 120) + Math.random() * 40 - 20,
+      h: 90 + Math.random() * 50,
+      w: 46 + Math.random() * 20,
+    });
+  }
+  // near layer: bigger, fewer, sits closer to the ground with visible trunks
+  for (let i = 0; i < 5; i++) {
+    nearTrees.push({
+      x: (i / 5) * (W + 160) + Math.random() * 60 - 30,
+      h: 130 + Math.random() * 60,
+      w: 64 + Math.random() * 26,
+    });
+  }
+}
+
+function drawTreeShape(ctx, x, groundY, w, h, canopyColor) {
+  const trunkW = w * 0.16;
+  ctx.fillStyle = 'rgba(0,0,0,0.25)';
+  ctx.fillRect(x - trunkW / 2, groundY - h * 0.4, trunkW, h * 0.4);
+  ctx.fillStyle = canopyColor;
+  ctx.beginPath();
+  ctx.ellipse(x, groundY - h * 0.55, w * 0.55, h * 0.42, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.ellipse(x - w * 0.32, groundY - h * 0.42, w * 0.36, h * 0.3, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.ellipse(x + w * 0.32, groundY - h * 0.42, w * 0.36, h * 0.3, 0, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+function drawJungleBackdrop(ctx, themeObj, scrollX) {
+  // far, slow-scrolling canopy line (parallax depth ~0.15x)
+  ctx.globalAlpha = 0.55;
+  for (const t of farTrees) {
+    const x = ((t.x - scrollX * 0.15) % (W + 140) + (W + 140)) % (W + 140) - 70;
+    drawTreeShape(ctx, x, H - 4, t.w, t.h, themeObj.treeFar);
+  }
+  // near, faster-scrolling trees with visible trunks (parallax depth ~0.4x)
+  ctx.globalAlpha = 0.9;
+  for (const t of nearTrees) {
+    const x = ((t.x - scrollX * 0.4) % (W + 180) + (W + 180)) % (W + 180) - 90;
+    drawTreeShape(ctx, x, H - 4, t.w, t.h, themeObj.treeNear);
+  }
+  ctx.globalAlpha = 1;
+}
+
+function drawBirdFlourish(ctx, themeObj, t) {
+  ctx.save();
+  switch (themeObj.deco) {
+    case 'stars':    // Moonlit Grove — soft blue night-glow aura
+    case 'glow':      // Neon Ruins — pulsating cyan/purple aura
+      ctx.globalAlpha = 0.35 + 0.15 * Math.sin(t * 4);
+      ctx.fillStyle = themeObj.deco === 'glow' ? '#9C6CFF' : '#7FA8E0';
+      ctx.beginPath(); ctx.arc(0, 0, 22, 0, Math.PI * 2); ctx.fill();
+      break;
+    case 'embers':    // Volcanic Ridge — small flame trail behind the dragon
+      for (let i = 0; i < 4; i++) {
+        ctx.globalAlpha = 0.5 - i * 0.11;
+        ctx.fillStyle = i % 2 === 0 ? '#FF8C3C' : '#FFC85C';
+        ctx.beginPath();
+        ctx.arc(14 + i * 7, Math.sin(t * 6 + i) * 4, 5 - i, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      break;
+    case 'snow':      // Frozen Peaks — tiny snow cap + drifting flakes
+      ctx.globalAlpha = 0.9;
+      ctx.fillStyle = '#FFFFFF';
+      ctx.beginPath(); ctx.ellipse(-2, -14, 9, 5, 0, 0, Math.PI * 2); ctx.fill();
+      break;
+    case 'sparkle':   // Golden Summit — halo ring
+      ctx.globalAlpha = 0.85;
+      ctx.strokeStyle = '#FFE9A8'; ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.ellipse(0, -18, 11, 4, 0, 0, Math.PI * 2); ctx.stroke();
+      break;
+    case 'sand':      // Desert Dunes — tiny goggles
+      ctx.globalAlpha = 0.9;
+      ctx.fillStyle = '#2C230B';
+      ctx.beginPath(); ctx.arc(6, -3, 3.5, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(-6, -3, 3.5, 0, Math.PI * 2); ctx.fill();
+      break;
+    case 'rain':      // Storm Clouds — little rain cloud overhead
+      ctx.globalAlpha = 0.85;
+      ctx.fillStyle = '#7A828E';
+      ctx.beginPath(); ctx.ellipse(0, -18, 12, 6, 0, 0, Math.PI * 2); ctx.fill();
+      break;
+    case 'bubbles':   // Coral Reef — trailing bubbles
+      for (let i = 0; i < 3; i++) {
+        ctx.globalAlpha = 0.5 - i * 0.12;
+        ctx.strokeStyle = '#DCF4FF'; ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.arc(16 + i * 6, -6 + Math.sin(t * 5 + i) * 3, 3 - i * 0.5, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      break;
+    case 'leaves':    // Sunny Jungle — a little leaf tucked on the head
+      ctx.globalAlpha = 0.95;
+      ctx.fillStyle = '#3D8B5B';
+      ctx.save();
+      ctx.translate(-4, -15); ctx.rotate(-0.5);
+      ctx.beginPath(); ctx.ellipse(0, 0, 7, 3.5, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+      break;
+    case 'birds':     // Sunset Canopy — a tiny orange bandana around the neck
+      ctx.globalAlpha = 0.95;
+      ctx.fillStyle = '#E0562E';
+      ctx.beginPath();
+      ctx.moveTo(-7, 4); ctx.lineTo(7, 4); ctx.lineTo(0, 12);
+      ctx.closePath(); ctx.fill();
+      break;
+    default: break;
+  }
+  ctx.restore();
+}
+
+function drawDeco(ctx, themeObj, t) {
+  ctx.save();
+  for (const d of decoElements) {
+    let x = d.x, y = d.y, alpha = 1, r = d.size;
+    switch (themeObj.deco) {
+      case 'leaves':
+      case 'sand':
+        x = (d.x + t * 12 * d.speed) % W;
+        y = d.y + Math.sin(t * d.speed + d.phase) * 6;
+        break;
+      case 'birds':
+        x = (d.x + t * 25 * d.speed) % (W + 20) - 10;
+        y = d.y + Math.sin(t * 2 * d.speed + d.phase) * 4;
+        break;
+      case 'stars':
+      case 'glow':
+      case 'sparkle':
+        alpha = 0.4 + 0.6 * Math.abs(Math.sin(t * d.speed + d.phase));
+        break;
+      case 'bubbles':
+        y = ((d.y - t * 18 * d.speed) % H + H) % H;
+        break;
+      case 'embers':
+        y = ((d.y - t * 30 * d.speed) % H + H) % H;
+        x = d.x + Math.sin(t * d.speed + d.phase) * 10;
+        alpha = 0.5 + 0.5 * Math.sin(t * 3 * d.speed + d.phase);
+        break;
+      case 'snow':
+      case 'rain':
+        y = ((d.y + t * (themeObj.deco === 'rain' ? 90 : 20) * d.speed) % H + H) % H;
+        x = d.x + (themeObj.deco === 'rain' ? -t * 10 : Math.sin(t * d.speed) * 4);
+        break;
+    }
+    ctx.globalAlpha = alpha;
+    ctx.fillStyle = `rgb(${themeObj.decoColor})`;
+    if (themeObj.deco === 'rain') {
+      ctx.fillRect(x, y, 1.5, 10);
+    } else if (themeObj.deco === 'birds') {
+      ctx.beginPath();
+      ctx.moveTo(x - r, y); ctx.lineTo(x, y - r * 0.6); ctx.lineTo(x + r, y);
+      ctx.stroke();
+    } else {
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+  ctx.restore();
+}
+
+function startLevel(n) {
+  currentLevel = n;
+  if (profile) { profile.lastPlayedLevel = n; saveProfile(); }
+  const d = difficultyForLevel(n);
+  pipeGap = d.gap; pipeSpeed = d.speed; pipeSpacing = d.spacing; passTarget = d.target;
+  pipeBobAmp = d.bobAmp; pipeBobSpeed = d.bobSpeed;
+  theme = themeForLevel(n);
+  decoElements = generateDeco();
+  generateTrees();
+  document.getElementById('level-label').textContent = `Level ${n} — ${theme.name}`;
+  state = 'idle';
+  overlay.style.display = 'flex';
+  const bobNote = pipeBobAmp > 0 ? ' · pipes are moving' : '';
+  overlay.innerHTML = `<div>Level ${n} · ${theme.name}<br>reach ${passTarget} pipes to clear it<br><span style="opacity:0.75;font-size:12px">gap ${Math.round(pipeGap)}px · speed ${Math.round(pipeSpeed)}${bobNote}</span></div>
+    <button id="start-btn">tap to flap and begin</button>`;
+  document.getElementById('start-btn').addEventListener('click', flap);
+  bird.y = H / 2; bird.vy = 0;
+  pipes = [];
+  spawnPipe(0); spawnPipe(pipeSpacing); spawnPipe(pipeSpacing * 2);
+  score = 0; scoreEl.textContent = '0';
+  showView('view-game');
+}
+
+document.getElementById('back-to-levels').addEventListener('click', () => {
+  state = 'idle';
+  renderLevels();
+  showView('view-levels');
+});
+
+function spawnPipe(xOffset = 0) {
+  const gapY = 100 + Math.random() * (H - 240);
+  pipes.push({ x: W + xOffset, gapY, baseGapY: gapY, bobPhase: Math.random() * Math.PI * 2, passed: false });
+}
+
+function flap() {
+  if (state === 'idle') { state = 'playing'; overlay.style.display = 'none'; }
+  if (state === 'dead') return;
+  bird.vy = FLAP_V;
+  squash.trigger();
+}
+canvas.addEventListener('click', flap);
+window.addEventListener('keydown', (e) => { if (e.code === 'Space') { e.preventDefault(); flap(); } });
+
+async function clearOrDie(cleared) {
+  state = 'dead';
+  if (cleared) {
+    shake.trigger(0.15, 5);
+    particles.burst(bird.x, bird.y, '232,195,92', 20, 220);
+    const prevBest = profile.bestScores[currentLevel] || 0;
+    profile.bestScores[currentLevel] = Math.max(prevBest, score);
+    if (currentLevel === profile.unlockedLevel && currentLevel < TOTAL_LEVELS) {
+      profile.unlockedLevel = currentLevel + 1;
+    }
+    await saveProfile();
+    overlay.style.display = 'flex';
+    overlay.innerHTML = `<div>level ${currentLevel} cleared! score: ${score}</div>
+      <button id="next-btn">${currentLevel < TOTAL_LEVELS ? 'next level' : 'back to levels'}</button>
+      <button class="secondary" id="retry-btn2">retry</button>`;
+    document.getElementById('next-btn').addEventListener('click', () => {
+      if (currentLevel < TOTAL_LEVELS) startLevel(currentLevel + 1);
+      else { renderLevels(); showView('view-levels'); }
+    });
+    document.getElementById('retry-btn2').addEventListener('click', () => startLevel(currentLevel));
+  } else {
+    shake.trigger();
+    particles.burst(bird.x, bird.y, '216,102,79', 16, 200);
+    overlay.style.display = 'flex';
+    overlay.innerHTML = `<div>score: ${score} / ${passTarget} to clear</div>
+      <button id="retry-btn">retry level</button>
+      <button class="secondary" id="levels-btn">back to levels</button>`;
+    document.getElementById('retry-btn').addEventListener('click', () => startLevel(currentLevel));
+    document.getElementById('levels-btn').addEventListener('click', () => { renderLevels(); showView('view-levels'); });
+  }
+}
+
+function update(dt) {
+  squash.update(dt); particles.update(dt); shake.update(dt);
+  if (state !== 'playing') return;
+
+  bird.vy += GRAVITY * dt;
+  bird.y += bird.vy * dt;
+  if (bird.y + bird.r > H - 4 || bird.y - bird.r < 0) { clearOrDie(false); return; }
+
+  for (const pipe of pipes) {
+    pipe.x -= pipeSpeed * dt;
+    if (pipeBobAmp > 0) {
+      const raw = pipe.baseGapY + Math.sin(elapsedTime * pipeBobSpeed + pipe.bobPhase) * pipeBobAmp;
+      pipe.gapY = Math.max(90, Math.min(H - 140, raw));
+    }
+    const withinX = bird.x + bird.r > pipe.x && bird.x - bird.r < pipe.x + 54;
+    const withinGap = bird.y - bird.r > pipe.gapY - pipeGap / 2 && bird.y + bird.r < pipe.gapY + pipeGap / 2;
+    if (withinX && !withinGap) { clearOrDie(false); return; }
+    if (!pipe.passed && pipe.x + 54 < bird.x) {
+      pipe.passed = true; score++; scoreEl.textContent = String(score);
+      particles.burst(bird.x, bird.y, '78,163,107', 10, 130);
+      if (score >= passTarget) { clearOrDie(true); return; }
+    }
+  }
+  pipes = pipes.filter(p => p.x > -54);
+  if (pipes.length && pipes[pipes.length - 1].x < W - pipeSpacing) spawnPipe(0);
+}
+
+function draw() {
+  if (!theme) theme = themeForLevel(currentLevel);
+  ctx.save();
+  ctx.translate(shake.offset[0], shake.offset[1]);
+
+  const skyGrad = ctx.createLinearGradient(0, -20, 0, H + 20);
+  skyGrad.addColorStop(0, theme.sky[0]);
+  skyGrad.addColorStop(1, theme.sky[1]);
+  ctx.fillStyle = skyGrad;
+  ctx.fillRect(-20, -20, W + 40, H + 40);
+
+  if (!farTrees.length) generateTrees();
+  drawJungleBackdrop(ctx, theme, bgScroll);
+  drawDeco(ctx, theme, elapsedTime);
+
+  for (const pipe of pipes) {
+    const topH = pipe.gapY - pipeGap / 2, botY = pipe.gapY + pipeGap / 2;
+    ctx.fillStyle = theme.pipe;
+    ctx.fillRect(pipe.x, 0, 54, topH);
+    ctx.fillRect(pipe.x, botY, 54, H - botY);
+    ctx.fillStyle = theme.pipeDark;
+    ctx.fillRect(pipe.x - 3, topH - 14, 60, 14);
+    ctx.fillRect(pipe.x - 3, botY, 60, 14);
+  }
+  ctx.fillStyle = theme.ground; ctx.fillRect(0, H - 4, W, 4);
+
+  const [sx, sy] = squash.getScale();
+  ctx.save();
+  ctx.translate(bird.x, bird.y);
+
+  ctx.save();
+  ctx.rotate(Math.max(-0.4, Math.min(0.9, bird.vy / 500)));
+  ctx.scale(-sx, sy);
+  ctx.font = '32px serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText(theme.bird, 0, 0);
+  ctx.restore();
+
+  // accessory drawn on top, in local (unrotated) space so it stays legible
+  drawBirdFlourish(ctx, theme, elapsedTime);
+
+  ctx.restore();
+
+  particles.draw(ctx);
+  ctx.restore();
+}
+
+function loop(now) {
+  const dt = Math.min((now - lastTime) / 1000, 0.033);
+  lastTime = now;
+  elapsedTime += dt;
+  bgScroll += (state === 'playing' ? pipeSpeed : 40) * dt;
+  update(dt);
+  draw();
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+</script>
+
+</body>
+</html>
